@@ -242,7 +242,9 @@ at CONFIRM.
 - Questions to the user per human turn (the guard), against prior SUMMARY rows.
 - Throughput: accepted changes per human hour, against prior SUMMARY rows.
 - Restarts, with the cause of each abandonment.
-- Wrong-outcome mistakes, listed regardless of cost.
+- Wrong-outcome mistakes, listed regardless of cost. Mark each one that you
+  report as still live with the check that shows it now (a command and its
+  result), or with `unverified`. A distil note is not that check.
 - Token waste that caused a failure above; the window's token total for the
   trend only.
 
