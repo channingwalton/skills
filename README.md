@@ -49,14 +49,6 @@ Use it when you want an agent to review a change, fix critical findings, and rep
 
 Depends on: the host's native code review (Claude Code's `code-review` skill or `codex review`), plus built-in house checks. On other hosts the house checks are the whole review. The repair phase is built in (the Fixer contract).
 
-### [`retrospective`](skills/retrospective/SKILL.md)
-
-A post-session improvement loop.
-
-Use it when you want to inspect what worked, what failed, and turn useful lessons into concrete skill edits or follow-up notes. See the [skill README](skills/retrospective/README.md) for details.
-
-Depends on: no other skills.
-
 ### [`requirements-report`](skills/requirements-report/SKILL.md)
 
 Requirements-to-tests traceability.
@@ -96,12 +88,6 @@ skills/
   software-development/
     SKILL.md
     README.md
-    references/
-  retrospective/
-    SKILL.md
-    README.md
-    retro.py
-    test_retro.py
     references/
   requirements-report/
     SKILL.md
