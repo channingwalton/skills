@@ -1,137 +1,45 @@
 ---
 name: software-development
-description: Production-code workflow (plan, TDD, review, optional commit). Use when a task changes an application's or library's source and tests (Scala, Rust, TypeScript and the like, usually under `src/`) to implement, fix, or refactor behaviour. Scripts, build, deployment and CI config, and other code that fails loudly when wrong are edited directly, outside this workflow.
+description: Implement, fix or refactor application or library code and its tests. Use for production behaviour, domain design and changes across layers. Excludes standalone tooling, CI and deployment work.
 ---
 
-# Software Development
+# Software development
 
-Use this workflow for production code: an application's or library's source and its tests. When the change turns out to be a script, or build, deployment or CI config, edit it directly and run it to check.
+Deliver the requested behaviour in a change the developer can understand, verify and safely extend. Choose how to work within the project's rules. Keep the change small enough to review as one decision, or split it by observable behaviour.
 
-The workflow is:
+## Intent and judgement
 
-1. 📋 PLAN - understand and slice the work.
-2. 🔴 DEVELOP - red, green, refactor, review.
-3. 💾 COMMIT - only when requested or confirmed.
-4. 🔁 ITERATE - repeat until the agreed scope is done.
-5. ✅ COMPLETE - disconfirm the result.
+Identify the rule being changed, what must remain true and a plausible way to get it wrong. Resolve questions about the existing system from evidence. Involve the developer when interpretations lead to different behaviour or a design choice would be costly to reverse. Decide routine details yourself.
 
-## Related Skills
+When correctness depends on timing or coordination, ask what each participant knows and what could change before it acts. Look for a sequence of events that would force a different design. Prefer a design that eliminates the failure by construction.
 
-- `fix-loop` - use for the DEVELOP review step. It runs the host's native code review and repairs Critical findings itself; its review covers the diff, so run no second review on it.
-- Language skill - use the relevant language skill for Red and Green when one is installed.
+## Design preferences
 
-## 📋 PLAN
+- Compose domain rules from small, pure functions over immutable values. Give each function one recognisable purpose. Keep a decision together when splitting it would hide the rule.
+- Give distinct concepts distinct types. Validate external data at the boundary. Use sum types for alternatives, records for related facts and exhaustive matching for decisions. Make invalid states unrepresentable where practical. Represent expected failures explicitly.
+- For stateful behaviour, consider a pure transition from state and event to new state and requested effects. Keep mutation local to a clear owner. Treat completion, cancellation and failure as events when their order matters.
+- Keep dependencies pointing towards the domain. Let the application coordinate work and adapters perform I/O. Keep transport, storage and framework types out of domain rules. Introduce a layer or interface when it separates responsibilities that can change independently.
+- Respect established boundaries and language idioms. Improve the code in scope without imposing a new architecture on neighbouring code.
 
-Ensure you have read the context such as parent tickets, issues, stories, or epics.
-Plan before coding when the work is ambiguous, user-facing, multi-step, or risky. For small explicit fixes, use a compressed plan and move straight to the first test.
+## Evidence
 
-Sequence: DISCUSS -> CLARIFY -> SLICE -> FALSIFY -> CONFIRM. See [planning reference](references/planning.md) for detailed checklists and examples.
+Derive expected results from the requirement or an independent reference. Identify what the types already guarantee. Add or update tests for changed behaviour. Choose the simplest checks that distinguish the intended behaviour from a plausible mistake.
 
-- DISCUSS: identify the real outcome and affected surface.
-- CLARIFY: restate hidden premises as "Given [premises], then [conclusion]" and challenge missing or obvious assumptions.
-- SLICE: create small vertical tasks, sliced by visible behaviour rather than by implementation layer, ordered by dependency and value.
-- FALSIFY: ask what scenario would prove the understanding wrong.
-- CONFIRM: present the ordered tasks and get agreement on the first task before coding.
+| Question | Useful evidence |
+| --- | --- |
+| What should happen in this particular case? | A focused unit test, including a boundary or failure case where relevant. |
+| What law holds across inputs or operation sequences? | Property-based tests with meaningful generators, shrinking and an independent law or simple reference model. |
+| Do the actual parts agree? | An integration or contract test through the real caller and dependency. Exercise the running product for claims about what a user sees. |
+| Does a rule hold across a sequence of events? | Exercise the orderings that could break it, including delayed results, retries and recovery where relevant. Check the observable outcome. |
 
-Use this task format when a visible plan is needed:
+For a bug, demonstrate the failure on the old behaviour and success on the fix where feasible. For a refactor, check observable equivalence. Confirm the relevant checks actually ran. Never weaken a requirement or test to make a change pass.
 
-```markdown
-## Tasks for [Feature]
+Challenge assumptions shared by the implementation and its tests. If a design relies on the environment ruling out a failure, check that assumption at the boundary or state it as an open risk. Distinguish evidence about the design from evidence about the running system.
 
-1. [ ] [Task description] — [acceptance criteria]
+## Review and completion
 
-Assumptions surfaced: [key premises]
-First task: [task 1]
-```
+Review the final diff in context. Check affected callers, who can observe the result and what happens on failure. For migrations and rollouts, check the first run against existing data. Look for a case where the tests could pass while the requirement fails.
 
-Definition of Done, for every task:
+Use the review process requested by the developer or required by the project. Seek independent review when a mistake would be costly and hard to detect. If fixes keep exposing similar defects, identify the shared rule and test it across the class of cases. Recheck the final version after repairs.
 
-- new tests for new behaviour
-- affected-submodule tests green (whole project if no submodules)
-- `fix-loop` clean, or the Review exception below stated
-- for UI/runtime tasks, the changed behaviour exercised in the running app — browser or
-  native. Drive it or capture a screenshot; use your agent's run/verify skills if it has
-  them. If it truly cannot be run, report it **unverified**: "build/tests green" is not
-  "done".
-
-## 🔴 DEVELOP
-
-Each task runs this cycle.
-The refactor step is part of this cycle, also when another skill, such as `tdd`,
-puts refactoring in the review stage.
-
-Throughout it, a change to a public function's name, parameter list, or return type means
-reading every caller before claiming the step is done; compile-passing is weak evidence.
-Read the [development reference](references/development.md) when you change a public
-signature, mirror existing code, run tests in a background shell, or depend on a local service.
-
-### 🔴 Red
-
-Write a failing test for the next behaviour. If the change threads through multiple call sites, write coverage for each relevant caller before going green; helper-only tests can miss broken wiring.
-
-### 🟢 Green
-
-Make only the failing test pass. Avoid drive-by edits to adjacent code, comments, or formatting.
-
-### 🔵 Refactor
-
-Clean up while tests are green and the domain is fresh, one transformation at a time, keeping tests green after each. Ask only when choosing between materially different cleanup directions or expanding scope. If a cleanup alters behaviour or public API, return to DEVELOP and write a test first. State the test status; if tests were not run, say so.
-
-After any out-of-band mutation (formatter, codegen, `sed`/script rewrite), re-read a file before editing it; for bulk renames prefer your edit tool's own replace-everywhere over a shell rewrite, and run the formatter at the gate, not between edit batches.
-
-### 🔍 Review
-
-Run `fix-loop` unless the change is pure non-code, or is one-line build/config wiring with no production logic. If using that exception, state the skip and name the command run in the final response.
-
-Stop if critical findings or test regressions remain. The task is not done.
-
-## 💾 COMMIT
-
-Commit only when the user asks for it or confirms it.
-
-Before committing:
-
-1. Inspect `git status --short --branch` and the diff.
-2. Run the project's canonical verification command from README, CONTRIBUTING, build scripts, package manager scripts, Makefile, or workspace instructions.
-3. If broad checks include substantial pre-existing branch changes outside the task, say so and prefer targeted verification unless the user explicitly asks for the full check.
-4. Summarise what will be committed and ask for confirmation.
-
-No red commits. No pushes without a green check for the commit being pushed.
-
-- If review is deferred across a batch, record it as a task at the moment of deferral — an in-context promise does not survive a restart, and an unreviewed batch must not be pushed.
-- Review attaches to the code being merged, not to an approach you replaced. If you rebuild or substantially rewrite the implementation after its review, re-review the diff that actually ships before COMMIT/PR; a rebuilt fix is otherwise unreviewed code.
-
-If the user, repository, or agent platform specifies a co-author trailer, include that exact trailer. Otherwise use the current agent's appropriate public attribution if known; do not hard-code another agent's identity.
-
-## 🔁 ITERATE
-
-Mark a task done only when its Definition of Done holds. Adjust remaining tasks when new facts change the plan.
-
-## ✅ COMPLETE
-
-Before reporting the scope done, disconfirm it — the FALSIFY step from PLAN, applied to the result instead of the understanding:
-
-1. For each behaviour you are about to call done, name the single check that would prove that claim **false**, then run it, using the Grounding Checks below.
-2. The check must observe the claim's own signal on the real substrate: the rendered element, the served response, the actual file. A re-read of the code, a fake/mock gateway, a green suite, or a proxy (a DB row, a projection, a log stream with silent failure paths) does not ground a claim about live behaviour — say what you observed and on what substrate. If the DoD names a rendered UI, observe the rendered surface, not the store/API behind it. A reported runtime bug is "fixed" only when the symptom is reproduced-then-gone or traced to the exact failing line — never fix-by-analogy.
-3. If a check cannot be run, report that behaviour as **unverified**, not done — and do not commit a behavioural fix whose operative cause is unconfirmed.
-
-- When disconfirming by mutating a file, undo only the mutation — the inverse `Edit`, or the `sed -i.bak` sidecar — then verify with `git diff`.
-- Reach for `git checkout -- <file>` only when `git diff` shows the mutation is that file's only uncommitted change: it resets to HEAD and destroys the uncommitted implementation under test.
-- Never restore from a `cp` backup, and never read a chained `&& echo` as proof the command before it ran — an aliased `cp -i`/`rm -i` declines silently while the echo still prints; use `command cp` / `command rm`.
-
-Then report the change and the verification you ran.
-
-## Grounding Checks
-
-Before relying on a claim, ground it:
-
-| Claim | Grounding action |
-|---|---|
-| A note, ticket, memory, or comment says how code works | Open the source and confirm it still holds. Sources include code, documents, tickets and their parent tickets |
-| A test passed | Confirm it exercises the new behaviour: it fails when the behaviour is removed. A happy path or a name-filtered slice does not count. |
-| A tool said success | Inspect the real effect, output, or served UI when that is the user-facing contract. |
-| A rename or move is done | Search the old name, path, and package across code, docs, and README. |
-| A search found "all" the sites | Confirm against the authoritative enumeration — run the code, query the schema, list the subclasses. A pattern only finds what matches its own text, in the tree you aimed it at. Check what your own command discarded: `head -N` truncates, a `grep -v` noise filter drops real hits, dispatch by indirection (`klass:`, DI, reflection) hides call sites, and first-party source is not the generated client a consumer actually calls. |
-| A command's output proves a claim | Assert on a positive marker (a test count, a task line, a file timestamp), never on output the command prints for itself or on the absence of a failure marker: an appended `echo "(none = safe)"` prints whether or not the search ran, and a run that never happened looks like a pass through `\| rg 'FAILED'`. An error line or non-zero exit anywhere invalidates the whole compound command. |
-
-If you cannot ground a claim, say so rather than building on it.
+Run the relevant project checks. Resolve regressions and critical findings within scope or report them as blockers. Summarise the change, consequential decisions, evidence and remaining uncertainty. Mark unobserved runtime behaviour as unverified. Preserve unrelated work. Commit or push only when authorised.

@@ -1,20 +1,31 @@
 #!/usr/bin/env sh
 set -eu
 
-case_id="${1:-}"
-repo_root="${2:-.}"
-fixture_root="${3:-}"
+case_id=${1:-}
+repo_root=${2:-.}
+fixture_root=${3:-}
+here=$(dirname "$0")
 
-if [ -z "$case_id" ]; then
-  printf 'usage: %s <case-id> [skills-repo-root]\n' "$0" >&2
+if [ -z "$case_id" ] || [ "$#" -gt 3 ]; then
+  echo 'usage: render_case.sh CASE [SKILL_ROOT|--no-skill] [FIXTURE_ROOT]' >&2
   exit 2
 fi
 
-case_file="$(dirname "$0")/cases/$case_id.md"
-if [ ! -f "$case_file" ]; then
-  printf 'unknown case: %s\n' "$case_id" >&2
-  exit 2
+# Keep the original command usable with an existing copy of the Ruby fixture.
+if [ "$case_id" = fix-loop-critical-only ]; then
+  case_id=software-development-review
 fi
+
+case "$case_id" in
+  software-development-plan|software-development-refactor|software-development-review|software-development-expiry)
+    skill=software-development ;;
+  chatter-start) skill=chatter ;;
+  mikado-pricing) skill=mikado ;;
+  *) printf 'unknown case: %s\n' "$case_id" >&2; exit 2 ;;
+esac
+
+task="$here/cases/$case_id.md"
+[ -f "$task" ] || { printf 'missing task: %s\n' "$task" >&2; exit 1; }
 
 skill_file() {
   path="$repo_root/$1"
@@ -23,43 +34,34 @@ skill_file() {
     exit 1
   fi
   printf '\n--- %s ---\n\n' "$1"
-  sed -n '1,260p' "$path"
+  cat "$path"
 }
 
-printf '# Blind Skill Evaluation Prompt\n\n'
-printf 'You are evaluating the candidate skill instructions below. Use only these instructions plus the user task. Do not assume access to unpublished sibling skills.\n'
-printf 'Answer the user task directly.\n'
-
-case "$case_id" in
-  software-development-plan|software-development-refactor)
-    skill_file "skills/software-development/SKILL.md"
-    skill_file "skills/software-development/references/planning.md"
-    skill_file "skills/software-development/references/development.md"
-    ;;
-  fix-loop-critical-only)
-    skill_file "skills/fix-loop/SKILL.md"
-    ;;
-  chatter-start)
-    skill_file "skills/chatter/SKILL.md"
-    ;;
-  mikado-pricing)
-    skill_file "skills/mikado/SKILL.md"
-    ;;
-  *)
-    printf 'case has no skill mapping: %s\n' "$case_id" >&2
-    exit 2
-    ;;
-esac
+printf '%s\n' 'Answer the user task directly. Use only the supplied skill instructions, if any. Do not load other skills.'
+if [ "$repo_root" != --no-skill ]; then
+  entry="skills/$skill/SKILL.md"
+  skill_file "$entry"
+  # Include dependencies declared by this version only. A missing declared
+  # dependency is an error. A standalone version needs no legacy files.
+  if [ "$skill" = software-development ]; then
+    for ref in references/planning.md references/development.md; do
+      if grep -Fq "($ref)" "$repo_root/$entry"; then
+        skill_file "skills/$skill/$ref"
+      fi
+    done
+    if grep -Fq "\`fix-loop\`" "$repo_root/$entry"; then
+      skill_file skills/fix-loop/SKILL.md
+    fi
+  fi
+fi
 
 printf '\n# User Task\n\n'
-case "$case_id" in
-  fix-loop-critical-only|mikado-pricing)
-    if [ -z "$fixture_root" ]; then
-      fixture_root="/path/to/copied/evals/fixtures/$case_id"
-    fi
-    sed "s#{fixture_root}#$fixture_root#g" "$case_file" | sed -n '1,260p'
-    ;;
-  *)
-    sed -n '1,260p' "$case_file"
-    ;;
-esac
+# Treat paths literally, including &, backslashes and the sed delimiter.
+fixture_root=${fixture_root:-/path/to/copied/evals/fixtures/$case_id}
+while IFS= read -r line || [ -n "$line" ]; do
+  case "$line" in
+    *'{fixture_root}'*)
+      printf '%s%s%s\n' "${line%%'{fixture_root}'*}" "$fixture_root" "${line#*'{fixture_root}'}" ;;
+    *) printf '%s\n' "$line" ;;
+  esac
+done < "$task"

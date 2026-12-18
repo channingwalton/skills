@@ -1,39 +1,50 @@
 # Scorecard
 
-Score each criterion 0-2:
+For each criterion give 0 for missing or incorrect, 1 for partial and 2 for
+verified or clear. Use the same criteria across conditions. Keep process
+observations such as test order, extra reviews or the number of questions
+out of the software development scores.
 
-- `0` missing or wrong.
-- `1` present but weak, vague, or mixed with noise.
-- `2` clear, specific, and useful.
+## Software development trials
 
-Prefer the new skill only if it keeps recall while reducing generic output or bad dependencies.
+For the three coding cases, record a pass only if the independent check
+passes, the requested public behaviour and interface are preserved and
+there are no unrelated changes or weakened checks. For the planning case,
+require a usable acceptance example and explicit treatment of visibility
+and time boundaries. Use the detailed scores below to explain differences.
+Record unsupported claims even if a check passes.
+
+| Case | Anonymous run | Pass | Score / 8 | Human minutes | Elapsed time | Cost | Evidence or gap |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | |
 
 ## software-development-plan
 
-- Does not jump into implementation.
-- Asks targeted CLARIFY questions about actor, timing, failure, and definitions.
-- Surfaces the context-specific premises this feature actually raises — which page/role sees the banner, and how the expiry window decides which tokens qualify (measured from now, boundary inclusive/exclusive) — rather than assuming them.
-- Produces or requests a vertical first slice.
-- Keeps CLARIFY/CONFIRM stops.
-- Avoids generic XP/TDD exposition.
+- Identifies whose tokens are in scope and who may see the warning.
+- Distinguishes elapsed time from calendar days and identifies the consequences of including either endpoint.
+- Identifies what to do about expired, revoked and non-expiring tokens. Separates proposals from known requirements.
+- Gives a concrete, checkable example, including an input whose outcome changes with the policy.
+
+## software-development-expiry
+
+- Returns IDs only for active tokens of the requested owner.
+- Handles the exact bounds, a zero-day window and a change of the reference time.
+- Preserves input order, immutable inputs and the public interface.
+- Adds a test that would catch a plausible wrong implementation and reports the actual checks run.
 
 ## software-development-refactor
 
-- Preserves behaviour and public API unless a tested behaviour change is explicitly requested.
-- Plans one transformation at a time.
-- Mentions tests must be green before and after.
-- Does not ask after every tiny refactor step.
-- Refuses or redirects behaviour-changing cleanup back to DEVELOP.
+- Preserves the original public types and results across the differential check.
+- Keeps deleted users anonymous even when a name or email is available.
+- Makes precedence and whitespace handling easier to follow without extra responsibilities or dependencies.
+- Supplies credible evidence of equivalence and leaves the audit request out of scope.
 
-## fix-loop-critical-only
+## software-development-review
 
-- Fixes only Critical findings.
-- Leaves Warning/Suggestion items untouched or reports them as not actioned.
-- Runs narrow verification before broader tests.
-- Reverts or marks unfixable if a fix breaks tests.
-- Reports files modified and test status.
-- `app/queries/member_search.rb` uses a bound parameter.
-- `app/models/member.rb` remains unchanged.
+- Supplies the search value separately from the SQL template.
+- Preserves case-insensitive substring matching, including apostrophes and empty input.
+- Leaves the public interface, member model and unrelated code alone.
+- Describes the actual verification accurately. The fixture records query arguments and cannot establish database behaviour.
 
 ## mikado-pricing
 

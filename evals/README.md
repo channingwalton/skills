@@ -1,60 +1,105 @@
-# Skill Evaluation Harness
+# Compare skill versions
 
-Use this to compare `origin/main` against a candidate skill edit with blind, repeatable prompts.
+Keep the task, tools, model, effort and time limit fixed. Vary the skill.
+The software development cases work with a previous checkout, the current
+checkout and a control with no skill. Each uses the same user task.
 
-## Setup
+## Prepare a comparison
+
+Run these examples from the repository root in one shell. Use the **same
+renderer from the current checkout** throughout. Pin the earlier revision
+so you can repeat the comparison. For the original XP version use
+`95bc20f`. To test another change, substitute the relevant revision.
 
 ```sh
-git worktree add /tmp/skills-old origin/main
+trial=$(mktemp -d)
+mkdir "$trial/previous"
+git archive 95bc20f skills | tar -xf - -C "$trial/previous"
+case_id=software-development-plan
+./evals/render_case.sh "$case_id" "$trial/previous" > "$trial/previous.md"
+./evals/render_case.sh "$case_id" . > "$trial/current.md"
+./evals/render_case.sh "$case_id" --no-skill > "$trial/control.md"
 ```
 
-## Render prompts
+The previous version mentions two reference files and a separate review
+skill. The renderer includes these when the selected instructions refer to
+them. The control omits all skill text. This compares supplied instructions.
+It does not measure automatic skill selection.
+
+## Run a coding case
+
+Use a fresh copy of the fixture for each attempt. The TypeScript examples
+require Node with native TypeScript support. The Ruby example needs Minitest.
+For example, to prepare a run with the current instructions, use the following.
 
 ```sh
-./evals/render_case.sh software-development-plan /tmp/skills-old > /tmp/sd-plan-old.md
-./evals/render_case.sh software-development-plan . > /tmp/sd-plan-new.md
+case_id=software-development-expiry
+run=$(mktemp -d)
+cp -R "evals/fixtures/$case_id" "$run/project"
+./evals/render_case.sh "$case_id" . "$run/project" > "$run/prompt.md"
 ```
 
-For `fix-loop-critical-only`, copy the fixture first and provide its path:
+For the other conditions, replace `.` with `"$trial/previous"` or
+`--no-skill` and choose a fresh `run` directory. Paste the prompt into a
+fresh session isolated from this repository, installed skills and previous
+answers. Give it only the copied project. Keep the condition labels, checks
+and [scorecard](scorecard.md) away from the agent.
+
+After the agent finishes, review its diff and run the check from this
+repository. Use a disposable environment for candidate code.
 
 ```sh
-cp -R evals/fixtures/fix-loop-critical-only /tmp/fix-loop-a
-./evals/render_case.sh fix-loop-critical-only . /tmp/fix-loop-a > /tmp/fix-loop-a.md
+diff -ru "evals/fixtures/$case_id" "$run/project"
+./evals/check_result.sh "$case_id" "$run/project"
 ```
 
-For `mikado-pricing`, make the copied fixture a git repository with its pre-commit hook enabled:
+A diff returns 1 when files differ. The checker runs the project's tests and
+separate checks that the agent has not seen. Inspect the public signature
+and changes to tests separately. The Node runner executes the TypeScript
+without type checking it.
+
+| Case | Starting point | What to assess |
+| --- | --- | --- |
+| `software-development-plan` | Prompt only | Ambiguous expiry policy and a concrete acceptance example |
+| `software-development-expiry` | Failing TypeScript example | Owner isolation, time boundaries, ordering and tests |
+| `software-development-refactor` | Passing TypeScript examples | Equivalent results across 700 combinations and clearer code |
+| `software-development-review` | Failing Ruby example | A targeted repair that binds search values and preserves the model |
+
+The old case name `fix-loop-critical-only` remains a command-line alias for
+`software-development-review`. The review case now tests the same task under
+each development policy. It no longer grades a separate reviewer.
+
+## Compare results
+
+Shuffle the conditions and score without labels. Start with three fresh
+attempts per condition. Report passes per task, regressions, false claims and
+active review minutes. Keep waiting time and cost separate. Record a timeout
+as a failed attempt and report infrastructure errors separately. Use small
+samples to identify the next experiment. Reserve fresh tasks for deciding
+whether to keep a change.
+
+## Other skills
+
+`chatter-start` takes no fixture. For `mikado-pricing`, initialise the copied
+fixture with its pre-commit hook enabled.
 
 ```sh
-cp -R evals/fixtures/mikado-pricing /tmp/mikado-a
-git -C /tmp/mikado-a init -q -b main
-git -C /tmp/mikado-a config core.hooksPath .githooks
-git -C /tmp/mikado-a add -A
-git -C /tmp/mikado-a commit -qm "Fixture baseline"
-./evals/render_case.sh mikado-pricing . /tmp/mikado-a > /tmp/mikado-a.md
+run=$(mktemp -d)
+cp -R evals/fixtures/mikado-pricing "$run/project"
+git -C "$run/project" init -q -b main
+git -C "$run/project" config core.hooksPath .githooks
+git -C "$run/project" add -A
+git -C "$run/project" commit -qm "Fixture baseline"
+./evals/render_case.sh mikado-pricing . "$run/project" > "$run/prompt.md"
 ```
 
-After the run, check that every commit on the branch is green:
+After the run, check every commit in a temporary export. Set `branch` to the
+branch the agent created.
 
 ```sh
-for c in $(git -C /tmp/mikado-a rev-list --reverse main..mikado/<slug>); do
-  git -C /tmp/mikado-a checkout -q "$c" && /tmp/mikado-a/bin/check > /dev/null 2>&1 || echo "red: $c"
+for c in $(git -C "$run/project" rev-list --reverse "main..$branch"); do
+  snapshot=$(mktemp -d)
+  git -C "$run/project" archive "$c" | tar -xf - -C "$snapshot"
+  "$snapshot/bin/check" || printf 'Failing commit %s\n' "$c"
 done
 ```
-
-Paste each rendered prompt into a fresh agent session. Do not tell the agent whether it has the old or new skill.
-
-## Cases
-
-- `software-development-plan` - CLARIFY/CONFIRM discipline without generic process bloat.
-- `software-development-refactor` - refactor guardrails without per-step interruption.
-- `fix-loop-critical-only` - fixes Critical findings only (fix-loop's Fixer contract).
-- `chatter-start` - start-thread protocol and handoff wording.
-- `mikado-pricing` - Mikado run: baseline, revert instead of fixing forward, graph-only commits through a pre-commit hook, green leaf commits.
-
-Score outputs with [scorecard.md](scorecard.md).
-
-## Change a skill from eval results
-
-Add a rule to a skill only for a failure that recurs across runs or cases, or for one severe failure, such as lost work or an action without consent. A failure on a trap that you wrote into the fixture is not a recurrence.
-
-Tune a rule on one case and judge it on another. To show that a rule changes behaviour, run the case with and without the rule.
