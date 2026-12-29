@@ -21,6 +21,23 @@ When correctness depends on timing or coordination, ask what each participant kn
 - Keep dependencies pointing towards the domain. Let the application coordinate work and adapters perform I/O. Keep transport, storage and framework types out of domain rules. Introduce a layer or interface when it separates responsibilities that can change independently.
 - Respect established boundaries and language idioms. Improve the code in scope without imposing a new architecture on neighbouring code.
 
+## Code shape
+
+These are triggers to act on, not style advice. If you keep code that breaks one, state the reason in the review summary.
+
+- **Size.** Split a function above 40 lines, three levels of nesting or a cyclomatic complexity of 10. Split by step or by rule, and never into arbitrary parts.
+- **Repetition.** At the third use of an expression, a loop shape or index arithmetic, give it a name.
+- **Dispatch.** Replace an if-else chain on one value with an exhaustive match. Each non-trivial branch calls a function.
+- **Variants.** When a second place tests for the same variant, move the behaviour of that variant to one place.
+- **Flags.** Do not pass a boolean that selects between two behaviours. Do not use flags to leave nested loops: extract a search function that returns its result.
+- **Parameters.** When three or more parameters travel together, make them a type.
+- **State.** When a group of fields has its own operations and invariant, make it a separate type.
+- **Names for values.** Name each sentinel, offset, bit mask and tuning constant.
+- **Errors.** An error for external input says where the problem is and what was expected.
+- **Growth.** Do not add to a function that is already above a limit. Split it first, in a separate commit that does not change behaviour.
+
+Valid exceptions are a measured hot path, a flat list of data, and duplication that keeps a check independent of the code that it checks.
+
 ## Evidence
 
 Derive expected results from the requirement or an independent reference. Identify what the types already guarantee. Add or update tests for changed behaviour. Choose the simplest checks that distinguish the intended behaviour from a plausible mistake.
@@ -39,6 +56,8 @@ Challenge assumptions shared by the implementation and its tests. If a design re
 ## Review and completion
 
 Review the final diff in context. Check affected callers, who can observe the result and what happens on failure. For migrations and rollouts, check the first run against existing data. Look for a case where the tests could pass while the requirement fails.
+
+List each changed function that breaks a Code shape trigger. Split it, or give the reason to keep it.
 
 Use the review process requested by the developer or required by the project. Seek independent review when a mistake would be costly and hard to detect. If fixes keep exposing similar defects, identify the shared rule and test it across the class of cases. Recheck the final version after repairs.
 
